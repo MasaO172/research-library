@@ -3,3 +3,5 @@
 .category-new{margin:7px 0 0}
 
 .location-line{font-size:.79rem;color:var(--muted);overflow-wrap:anywhere;margin-top:.35rem;line-height:1.5}.file-info{white-space:pre-wrap;overflow-wrap:anywhere}#scanLocations{margin-top:.6rem}.ref-head>.row{flex-wrap:wrap;justify-content:flex-end}
+
+.pdf-name-line{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 7px;margin-top:.55rem;font-size:.85rem;line-height:1.5;min-width:0}.pdf-name-label{color:var(--muted);flex-shrink:0}.pdf-name-value{font-weight:600;overflow-wrap:anywhere;min-width:0;user-select:text}.pdf-name-line .copy-name{font-size:.74rem;padding:3px 8px;min-height:0;flex-shrink:0}.pdf-original-name{flex-basis:100%;font-size:.75rem;color:var(--muted);overflow-wrap:anywhere}.file-info{user-select:text}
