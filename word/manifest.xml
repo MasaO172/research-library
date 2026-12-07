@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<OfficeApp xmlns="http://schemas.microsoft.com/office/appforoffice/1.1" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:type="TaskPaneApp">
+  <Id>67f37d48-8461-40f1-bdbe-443c9b1bfe18</Id>
+  <Version>1.0.0.0</Version>
+  <ProviderName>Research Library</ProviderName>
+  <DefaultLocale>ja-JP</DefaultLocale>
+  <DisplayName DefaultValue="Research Library 引用管理（試験版）"/>
+  <Description DefaultValue="研究文献リストを読み込み、本文引用番号と参考文献リストを作成します。"/>
+  <SupportUrl DefaultValue="https://masao172.github.io/research-library/"/>
+  <AppDomains><AppDomain>https://masao172.github.io</AppDomain></AppDomains>
+  <Hosts><Host Name="Document"/></Hosts>
+  <Requirements><Sets DefaultMinVersion="1.3"><Set Name="WordApi" MinVersion="1.3"/></Sets></Requirements>
+  <DefaultSettings><SourceLocation DefaultValue="https://masao172.github.io/research-library/word/taskpane.html"/></DefaultSettings>
+  <Permissions>ReadWriteDocument</Permissions>
+</OfficeApp>
