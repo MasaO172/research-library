@@ -1,4 +1,4 @@
-import {normalizeDOI,normalizeTitle} from './library.js?v=3.5';
+import {normalizeDOI,normalizeTitle} from './library.js?v=3.6';
 const clean=s=>String(s||'').replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹]+(?:[–−,][⁰¹²³⁴⁵⁶⁷⁸⁹]+)*/g,m=>'['+m.normalize('NFKC')+']').normalize('NFKC').replace(/\u00ad/g,'').replace(/([\p{L}])-\s*\n\s*(?=[\p{L}])/gu,'$1').trim();
 const flat=s=>clean(s).replace(/\s+/g,' ');
 export function dois(s){return [...new Set((flat(s).match(/10\.\d{4,9}\/[\w.()/:;+-]+/gi)||[]).map(x=>normalizeDOI(x.replace(/[.,;:]+$/,'').replace(/\)+$/,m=>x.includes('(')?m:''))))]}
