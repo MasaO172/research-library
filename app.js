@@ -1,6 +1,6 @@
-import {validPath,relativePDF,fileAt,verifiedAt,matchPDFs} from './shared.js?v=3.3';
-import {duplicateGroups, normalizeDOI, normalizeTitle, consolidate} from './library.js?v=3.3';
-import {empty,makeEvent,mergeEvents,materialize,validateEvent} from './merge.js?v=3.3';
+import {validPath,relativePDF,fileAt,verifiedAt,matchPDFs} from './shared.js?v=3.3.1';
+import {duplicateGroups, normalizeDOI, normalizeTitle, consolidate} from './library.js?v=3.3.1';
+import {empty,makeEvent,mergeEvents,materialize,validateEvent} from './merge.js?v=3.3.1';
 const $=id=>document.getElementById(id), now=()=>new Date().toISOString(), uid=()=>crypto.randomUUID(), statuses=['使用候補','引用予定','引用済み','不採用'], sections=['未定','Introduction','Methods','Results','Discussion','その他'];
 const KEY='research-library.v2', OLD_KEY='research-library.v1', fresh=()=>({version:1,projects:[],refs:[],history:[],updatedAt:now()});
 let staleTab=false;let state=fresh(), selected='', view='all', categoryView='', draftCategories=[], editP='', editR='', draftLinks=[], root=null,syncHandle=null,baseline=null,dirty=false,syncBlocked=false,syncQueue=Promise.resolve(), sessionFiles=new Map(), pdfURL='', importing=false,toastTimer, pdfLib;
@@ -87,8 +87,28 @@ $('copyFileName').onclick=()=>copyFileName(ref(editR));
 $('copyLocation').onclick=async()=>{const r=ref(editR);if(!r)return;const l=locations[r.hash];const text=validPath(r.sharedPath)?(syncDir?.name||'共通フォルダ')+'/'+r.sharedPath.join('/'):(l?.parts?.join('/')||(Array.isArray(r.path)?r.path.join('/'):pdfFileName(r)));try{await navigator.clipboard.writeText(text);toast('保存場所をコピーしました（フルパスとは限りません）')}catch{toast('コピーできません。画面の保存場所を選択してコピーしてください。')}};
 $('manualLocation').onclick=()=>{const r=ref(editR);if(!r)return;const before=locations[r.hash];const val=prompt('PDFの保存フォルダ名またはパスを入力してください（手入力・未照合）。例：デスクトップ/糖尿病/文献',before?.parts?.slice(0,-1).join('/')||'');if(val===null||!val.trim())return;saveLocation(r,[val.trim(),pdfFileName(r)],'manual');refreshLocation(r);toast('この端末の保存場所メモを記録しました')};
 let relinkId='', relinkAction='';async function openPDF(r){if(!r)return;toast('PDF原本を探しています');const f=await locate(r);if(!f){relinkId=r.id;relinkAction='open';editRef(r.id);$('refMessage').textContent='原本が見つかりません。「PDFの場所を再指定」を押して選択してください。';return}refreshLocation(r);viewPDF(f,r.title)}
-function viewPDF(f,title){if(pdfURL)URL.revokeObjectURL(pdfURL);pdfURL=URL.createObjectURL(f);$('pdfTitle').textContent=title;$('pdfFrame').src=pdfURL;$('pdfTab').href=pdfURL;show('pdfDialog')}
-$('pdfDialog').addEventListener('close',()=>{$('pdfFrame').src='about:blank';const url=pdfURL;pdfURL='';setTimeout(()=>{if(url)URL.revokeObjectURL(url)},60000)});$('openPDF').onclick=()=>openPDF(ref(editR));$('relinkPDF').onclick=async()=>{relinkId=editR;relinkAction='open';if(window.showOpenFilePicker){try{const [h]=await showOpenFilePicker({types:[{description:'PDF',accept:{'application/pdf':['.pdf']}}]});const r=ref(relinkId),f=await h.getFile();if(await hash(f)!==r.hash){toast('登録したPDFと一致しません。');return}await rememberFile(r,h,f);refreshLocation(r);viewPDF(f,r.title)}catch(e){if(e.name!=='AbortError')toast('PDFの再接続失敗：'+e.message)}}else $('relinkInput').click()};$('relinkInput').onchange=async e=>{const f=e.target.files[0];e.target.value='';const r=ref(relinkId);if(!f||!r)return;try{if(await hash(f)!==r.hash){toast('登録したPDFと内容が一致しません。別の原本を選択してください。');return}rememberName(r,f.name);if(locations[r.hash]?.kind!=='manual'&&locations[r.hash]?.parts?.at(-1)!==f.name){delete locations[r.hash];try{localStorage.setItem(LOCATION_KEY,JSON.stringify(locations))}catch{}}sessionFiles.set(r.hash,f);if(f.webkitRelativePath)saveLocation(r,f.webkitRelativePath.split('/'),'session');refreshLocation(r);updateSync();toast('このセッションで原本を接続しました');if(relinkAction==='open')viewPDF(f,r.title);if(relinkAction==='extract')await extractInto(f)}catch(err){toast(err.message)}};
+// A File from a synced folder may have an empty or incorrect MIME type.
+// Use an immutable, byte-for-byte snapshot labelled application/pdf for the viewer.
+let pdfViewRequest=0;
+async function viewPDF(f,title){
+  const request=++pdfViewRequest;
+  try{
+    const bytes=await f.arrayBuffer();
+    const prefix=new TextDecoder('ascii').decode(new Uint8Array(bytes,0,Math.min(bytes.byteLength,1024)));
+    if(!/%PDF-[0-9]\.[0-9]/.test(prefix))throw Error('PDF形式のデータを確認できません。Finderで原本を開いて確認してください。');
+    if(request!==pdfViewRequest)return;
+    const blob=new Blob([bytes],{type:'application/pdf'});
+    const old=pdfURL;
+    pdfURL=URL.createObjectURL(blob);
+    $('pdfTitle').textContent=title;
+    $('pdfFrame').src=pdfURL;
+    $('pdfTab').href=pdfURL;
+    show('pdfDialog');
+    if(old)setTimeout(()=>URL.revokeObjectURL(old),60000);
+    return true;
+  }catch(e){if(request===pdfViewRequest)toast('PDFを表示できません：'+e.message);return false}
+}
+$('pdfDialog').addEventListener('close',()=>{++pdfViewRequest;$('pdfFrame').src='about:blank';$('pdfTab').removeAttribute('href');const url=pdfURL;pdfURL='';setTimeout(()=>{if(url)URL.revokeObjectURL(url)},60000)});$('openPDF').onclick=()=>openPDF(ref(editR));$('relinkPDF').onclick=async()=>{relinkId=editR;relinkAction='open';if(window.showOpenFilePicker){try{const [h]=await showOpenFilePicker({types:[{description:'PDF',accept:{'application/pdf':['.pdf']}}]});const r=ref(relinkId),f=await h.getFile();if(await hash(f)!==r.hash){toast('登録したPDFと一致しません。');return}await rememberFile(r,h,f);refreshLocation(r);viewPDF(f,r.title)}catch(e){if(e.name!=='AbortError')toast('PDFの再接続失敗：'+e.message)}}else $('relinkInput').click()};$('relinkInput').onchange=async e=>{const f=e.target.files[0];e.target.value='';const r=ref(relinkId);if(!f||!r)return;try{if(await hash(f)!==r.hash){toast('登録したPDFと内容が一致しません。別の原本を選択してください。');return}rememberName(r,f.name);if(locations[r.hash]?.kind!=='manual'&&locations[r.hash]?.parts?.at(-1)!==f.name){delete locations[r.hash];try{localStorage.setItem(LOCATION_KEY,JSON.stringify(locations))}catch{}}sessionFiles.set(r.hash,f);if(f.webkitRelativePath)saveLocation(r,f.webkitRelativePath.split('/'),'session');refreshLocation(r);updateSync();toast('このセッションで原本を接続しました');if(relinkAction==='open')viewPDF(f,r.title);if(relinkAction==='extract')await extractInto(f)}catch(err){toast(err.message)}};
 async function extractInto(f){const id=editR;$('refMessage').textContent='PDFを解析中…';try{const data=await extract(f);if(editR!==id||!$('refDialog').open)return;for(const [el,k] of Object.entries(fields))if(data[k]&&(!$(el).value||k==='source'||(k==='title'&&$(el).value===ref(id).fileName.replace(/\.pdf$/i,''))))$(el).value=data[k];$('refMessage').textContent='抽出しました。内容を確認して保存してください。'}catch(e){$('refMessage').textContent='PDF抽出に失敗しました。ネット接続、PDFの文字レイヤー・暗号化を確認してください。'}}
 $('extractPDF').onclick=async()=>{const r=ref(editR);if(!r)return;const f=await locate(r);if(f)await extractInto(f);else{$('refMessage').textContent='原本が見つかりません。PDFの場所を再指定してから再抽出してください。'}};
 $('aiSummary').onclick=async()=>{const id=editR;const src=$('rSource').value;if($('rSummary').value&&!confirm('現在の要約を置き換えますか？'))return;$('aiSummary').disabled=true;$('refMessage').textContent='AIで要約中（初回はモデルの取得が必要な場合があります）…';try{const s=await generateSummary(src);if(editR===id&&$('refDialog').open){$('rSummary').value=s;$('refMessage').textContent='AI要約を作成しました。原文と照合し、保存してください。'}}catch(e){$('refMessage').textContent=e.message}finally{$('aiSummary').disabled=false}};
