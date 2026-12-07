@@ -1,8 +1,8 @@
-import {validPath} from './shared.js?v=3.4';
+import {validPath} from './shared.js?v=3.5';
 // Immutable, field-level operation log. No PDF bytes are stored.
 export const empty=()=>({version:1,projects:[],refs:[],history:[],updatedAt:''});
 const key=(...p)=>JSON.stringify(p), eq=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
-const fields={p:['title','stage','note','createdAt','manuscript'],r:['fileName','size','path','sharedPath','title','authors','journal','year','doi','summary','source','note','createdAt','updatedAt'],l:['status','section','note','citationNumbers'],c:[]};
+const fields={p:['title','stage','note','createdAt','manuscript'],r:['fileName','size','path','sharedPath','title','authors','journal','journalAbbr','year','volume','issue','pages','pmid','bibSource','doi','summary','source','note','createdAt','updatedAt'],l:['status','section','note','citationNumbers'],c:[]};
 export function flatten(s){const m=new Map();for(const p of s.projects){m.set(key('p',p.id,'alive'),true);for(const f of fields.p)if(p[f]!==undefined)m.set(key('p',p.id,f),p[f]);}for(const r of s.refs){m.set(key('r',r.hash,'alive'),true);for(const f of fields.r)if(r[f]!==undefined)m.set(key('r',r.hash,f),r[f]);for(const c of (r.categories||[]))m.set(key('c',r.hash,c,'alive'),true);for(const l of r.links){m.set(key('l',r.hash,l.projectId,'alive'),true);for(const f of fields.l)if(l[f]!==undefined)m.set(key('l',r.hash,l.projectId,f),l[f]);}}return m;}
 export function diff(a,b){const x=flatten(a),y=flatten(b),out=[];for(const [k,v] of y)if(!eq(x.get(k),v))out.push({k,v,old:x.has(k)?x.get(k):null});for(const [k,v] of x)if(!y.has(k)&&JSON.parse(k).at(-1)==='alive')out.push({k,v:false,old:v});return out;}
 export function makeEvent(a,b,events,id,clock){const changes=diff(a,b),known=new Set(a.history.map(h=>h.id)),history=b.history.filter(h=>!known.has(h.id));if(!changes.length&&!history.length)return null;return {format:'RL2',id,clock:clock??(events.reduce((n,e)=>Math.max(n,e.clock),0)+1),at:new Date().toISOString(),changes,history};}
