@@ -1,4 +1,4 @@
-import {validPath} from './shared.js?v=3.3.1';
+import {validPath} from './shared.js?v=3.3.2';
 // Immutable, field-level operation log. No PDF bytes are stored.
 export const empty=()=>({version:1,projects:[],refs:[],history:[],updatedAt:''});
 const key=(...p)=>JSON.stringify(p), eq=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
